@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in - IYIENU</title>
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  .status { display: flex; align-items: center; gap: .7rem; margin-top: 1rem; padding: .7rem .9rem; border-radius: 10px; background: var(--teal-soft); color: var(--teal-dark); font-weight: 600; }
+  .status[hidden] { display: none; }
+  .spinner { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 3px solid #9AD1C9; border-top-color: var(--teal); }
+  @media (prefers-reduced-motion: no-preference) {
+    .spinner { animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .status span.msg { animation: fade .35s ease; }
+    @keyframes fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+  }
+</style>
+</head>
+<body>
+<div class="login-wrap">
+  <main class="card login-card">
+    <div class="login-brand">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+      IYIENU Patient System
+    </div>
+    <p class="lead" style="margin-bottom:1rem">Log in to continue.</p>
+    <div id="notice" role="alert"></div>
+    <form method="post" action="/login" id="f">
+      <input type="hidden" name="_csrf" id="csrf">
+      <div class="field"><label for="username">Username</label>
+        <input id="username" name="username" required autofocus autocomplete="username"></div>
+      <div class="field"><label for="password">Password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password"></div>
+      <label class="check"><input type="checkbox" id="show"> Show password</label>
+      <button class="btn" type="submit" id="go" style="width:100%">Log in</button>
+      <div class="status" id="status" role="status" aria-live="polite" hidden>
+        <div class="spinner" aria-hidden="true"></div><span class="msg" id="msg"></span>
+      </div>
+    </form>
+  </main>
+</div>
+<script>
+(async () => {
+  const notice = document.getElementById('notice');
+  const q = location.search;
+  if (q.indexOf('error') >= 0) notice.innerHTML = '<div class="alert err">Incorrect username or password.</div>';
+  else if (q.indexOf('locked') >= 0) notice.innerHTML = '<div class="alert err">Too many failed attempts. This account is locked for 15 minutes. An admin can unlock it sooner.</div>';
+  else if (q.indexOf('timeout') >= 0) notice.innerHTML = '<div class="alert ok">You were logged out after a period of inactivity.</div>';
+  else if (q.indexOf('logout') >= 0) notice.innerHTML = '<div class="alert ok">You have been logged out.</div>';
+
+  document.getElementById('show').addEventListener('change', (e) => {
+    document.getElementById('password').type = e.target.checked ? 'text' : 'password';
+  });
+
+  const csrf = document.getElementById('csrf');
+  try {
+    const c = await (await fetch('/api/csrf', { headers: { Accept: 'application/json' } })).json();
+    csrf.value = c.token;
+  } catch (e) { /* handled on submit */ }
+
+  const go = document.getElementById('go');
+  const status = document.getElementById('status');
+  const msg = document.getElementById('msg');
+  const steps = [
+    'Connecting to the server\u2026',
+    'Checking your credentials\u2026',
+    'Looking up your account\u2026',
+    'Preparing your workspace\u2026',
+    'Standing by\u2026'
+  ];
+  let timers = [];
+
+  function stop() {
+    timers.forEach((t) => { clearTimeout(t); clearInterval(t); });
+    timers = [];
+    status.hidden = true;
+    go.disabled = false;
+    go.textContent = 'Log in';
+  }
+
+  function start() {
+    let i = 0;
+    status.hidden = false;
+    msg.textContent = steps[0];
+    go.textContent = 'Logging in\u2026';
+    setTimeout(() => { go.disabled = true; }, 0);
+    timers.push(setInterval(() => {
+      if (i < steps.length - 1) { i++; msg.textContent = steps[i]; }
+    }, 1500));
+    timers.push(setTimeout(() => { msg.textContent = 'Still working. Thanks for waiting\u2026'; }, 8000));
+    timers.push(setTimeout(() => { msg.textContent = 'This is taking longer than usual. Check that the server is still running.'; }, 20000));
+  }
+
+  document.getElementById('f').addEventListener('submit', (e) => {
+    if (!csrf.value) {
+      e.preventDefault();
+      notice.innerHTML = '<div class="alert err">Could not reach the server. Refresh the page and try again.</div>';
+      return;
+    }
+    start();
+  });
+
+  // If the person comes back with the browser's Back button, reset the button.
+  window.addEventListener('pageshow', (e) => { if (e.persisted) stop(); });
+})();
+</script>
+</body>
+</html>

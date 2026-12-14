@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register a patient - IYIENU</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main class="page">
+  <h1>Register a patient</h1>
+  <p class="lead">Fields marked <span class="req">*</span> are required.</p>
+  <form id="f" class="card" autocomplete="off">
+    <fieldset>
+      <legend>Personal details</legend>
+      <div class="form-grid">
+        <div class="field"><label for="firstName">First name <span class="req">*</span></label><input id="firstName" name="firstName" required></div>
+        <div class="field"><label for="lastName">Last name <span class="req">*</span></label><input id="lastName" name="lastName" required></div>
+        <div class="field"><label for="dateOfBirth">Date of birth <span class="req">*</span></label><input id="dateOfBirth" name="dateOfBirth" type="date" required></div>
+        <div class="field"><label for="gender">Gender</label>
+          <select id="gender" name="gender"><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select></div>
+        <div class="field"><label for="bloodType">Blood type</label>
+          <select id="bloodType" name="bloodType"><option value="">Unknown</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Contact</legend>
+      <div class="form-grid">
+        <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel"></div>
+        <div class="field"><label for="address">Address</label><input id="address" name="address"></div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Insurance</legend>
+      <div class="form-grid">
+        <div class="field"><label for="insuranceProvider">Provider</label><input id="insuranceProvider" name="insuranceProvider"></div>
+        <div class="field"><label for="insurancePolicyNumber">Policy number</label><input id="insurancePolicyNumber" name="insurancePolicyNumber"></div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Background</legend>
+      <div class="form-grid">
+        <div class="field"><label for="occupation">Occupation</label><input id="occupation" name="occupation"></div>
+        <div class="field"><label for="religion">Religion <span class="hint">(optional)</span></label><input id="religion" name="religion"></div>
+        <div class="field"><label for="stateOfOrigin">State of origin</label><input id="stateOfOrigin" name="stateOfOrigin"></div>
+        <div class="field"><label for="maritalStatus">Marital status</label>
+          <select id="maritalStatus" name="maritalStatus"><option value="">Select</option><option>Single</option><option>Married</option><option>Divorced</option><option>Widowed</option><option>Other</option></select></div>
+        <div class="field"><label for="educationLevel">Highest education level</label>
+          <select id="educationLevel" name="educationLevel"><option value="">Select</option><option>None</option><option>Primary</option><option>Secondary</option><option>Tertiary</option><option>Postgraduate</option></select></div>
+      </div>
+    </fieldset>
+    <button class="btn" type="submit">Save patient</button>
+    <a class="btn secondary" href="/patients.html">Cancel</a>
+  </form>
+</main>
+<script src="/js/app.js"></script>
+<script>
+(async () => {
+  const me = await App.init('add-patient');
+  if (!me) return;
+  document.getElementById('dateOfBirth').max = new Date().toISOString().slice(0, 10);
+  document.getElementById('f').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.submitter;
+    btn.disabled = true;
+    const body = Object.fromEntries(new FormData(e.target));
+    const r = await App.api('/api/patients', { method: 'POST', body: JSON.stringify(body) });
+    btn.disabled = false;
+    if (r.status === 403) { App.toast('Your role cannot register patients.', 'err'); return; }
+    if (r.ok) { App.toast('Patient saved.'); e.target.reset(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else { App.toast((r.data && r.data.message) || 'Could not save the patient.', 'err'); }
+  });
+})();
+</script>
+</body>
+</html>

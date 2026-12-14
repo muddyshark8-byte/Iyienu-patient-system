@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My patients - IYIENU</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main class="page">
+  <h1>My patients</h1>
+  <p class="lead" id="count" aria-live="polite">Loading...</p>
+  <div class="toolbar">
+    <div class="search"><label for="f">Filter my patients</label><input id="f" type="search" autocomplete="off" placeholder="Name or ID"></div>
+    <a class="btn secondary" href="/patients.html">Search all patients</a>
+  </div>
+  <div id="list"></div>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/clinical.js"></script>
+<script>
+(async () => {
+  const me = await App.init('my-patients');
+  if (!me) return;
+  const list = document.getElementById('list');
+  const count = document.getElementById('count');
+  const ROLE = { PRIMARY: 'Primary', CONSULTING: 'Consulting', COVERING: 'Covering' };
+  if (me.role !== 'DOCTOR') {
+    count.textContent = '';
+    list.innerHTML = '<div class="card empty"><strong>This page is for doctors.</strong></div>';
+    return;
+  }
+  const r = await App.api('/api/my-patients');
+  if (!r.ok) {
+    count.textContent = '';
+    list.innerHTML = '<div class="card empty"><strong>Could not load your patients.</strong>Please refresh, or log in again.</div>';
+    return;
+  }
+  const items = r.data;
+
+  function render(rows) {
+    if (!items.length) {
+      count.textContent = '';
+      list.innerHTML = '<div class="card empty"><strong>No patients assigned to you yet.</strong>Search for a patient and start an encounter, and they will appear here.</div>';
+      return;
+    }
+    count.textContent = rows.length + (rows.length === 1 ? ' patient' : ' patients');
+    if (!rows.length) { list.innerHTML = '<div class="card empty"><strong>No match.</strong>Try a different name or ID.</div>'; return; }
+    list.innerHTML = rows.map((p) => {
+      const initials = ((p.first_name || '?')[0] + ((p.last_name || '')[0] || '')).toUpperCase();
+      const a = App.age(p.date_of_birth);
+      const seen = p.last_encounter ? 'Last seen ' + Clinical.fmt(p.last_encounter) : 'No encounters yet';
+      const meta = ['ID ' + p.patient_id, a !== '' ? a + ' yrs' : '', seen].filter(Boolean).join('  \u00b7  ');
+      const open = Number(p.open_encounters) > 0 ? '<span class="pill amber">' + Number(p.open_encounters) + ' open</span>' : '';
+      return '<div class="card patient"><div class="avatar" aria-hidden="true">' + App.esc(initials) + '</div>' +
+        '<div class="info"><div class="name">' + App.esc(p.first_name + ' ' + p.last_name) + '</div>' +
+        '<div class="meta">' + App.esc(meta) + '</div></div>' +
+        '<span class="pill">' + App.esc(ROLE[p.team_role] || p.team_role) + '</span>' + open +
+        '<a class="btn secondary" href="/chart.html?id=' + p.patient_id + '">Open chart</a></div>';
+    }).join('');
+  }
+  render(items);
+  document.getElementById('f').addEventListener('input', (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    render(items.filter((p) => (p.first_name + ' ' + p.last_name).toLowerCase().includes(q) || String(p.patient_id) === q));
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doctors - IYIENU</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main class="page">
+  <h1>Doctors</h1>
+  <p class="lead">Add the doctor record here, then <a href="/add-user.html">create their login</a>.</p>
+  <form id="f" class="card" autocomplete="off">
+    <div class="form-grid">
+      <div class="field"><label for="name">Full name <span class="req">*</span></label><input id="name" name="name" required></div>
+      <div class="field"><label for="specialty">Specialty</label><input id="specialty" name="specialty"></div>
+      <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel"></div>
+    </div>
+    <button class="btn" type="submit">Add doctor</button>
+  </form>
+  <h2 style="margin-top:2rem">Current doctors</h2>
+  <div id="list"></div>
+</main>
+<script src="/js/app.js"></script>
+<script>
+(async () => {
+  const me = await App.init('add-doctor');
+  if (!me) return;
+  const list = document.getElementById('list');
+
+  async function load() {
+    const r = await App.api('/api/doctors');
+    if (!r.ok) { list.innerHTML = '<div class="card empty"><strong>Could not load doctors.</strong></div>'; return; }
+    if (!r.data.length) { list.innerHTML = '<div class="card empty"><strong>No doctors yet.</strong>Add the first one above.</div>'; return; }
+    list.innerHTML = r.data.map((d) => {
+      const initials = (d.name || '?').replace(/^dr\.?\s+/i, '').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+      const meta = ['ID ' + d.doctor_id, d.specialty || '', d.phone || ''].filter(Boolean).join('  \u00b7  ');
+      return '<div class="card patient"><div class="avatar" aria-hidden="true">' + App.esc(initials) + '</div>' +
+             '<div class="info"><div class="name">Dr. ' + App.esc(d.name.replace(/^dr\.?\s+/i, '')) + '</div>' +
+             '<div class="meta">' + App.esc(meta) + '</div></div></div>';
+    }).join('');
+  }
+  await load();
+
+  document.getElementById('f').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.submitter;
+    btn.disabled = true;
+    const r = await App.api('/api/doctors', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+    btn.disabled = false;
+    if (r.status === 403) { App.toast('Only an admin can add doctors.', 'err'); return; }
+    if (r.ok) { App.toast('Doctor added.'); e.target.reset(); load(); }
+    else { App.toast((r.data && r.data.message) || 'Could not add the doctor.', 'err'); }
+  });
+})();
+</script>
+</body>
+</html>

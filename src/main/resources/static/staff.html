@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff accounts - IYIENU</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main class="page">
+  <div class="section-head"><h1 style="margin:0">Staff accounts</h1><a class="btn" href="/add-user.html">Create a login</a></div>
+  <p class="lead" id="count" aria-live="polite">Loading...</p>
+  <div id="list"></div>
+</main>
+<dialog id="pwDlg">
+  <h2>Reset password</h2>
+  <p id="pwWho"></p>
+  <form id="pwForm" autocomplete="off">
+    <div class="field"><label for="np">New temporary password</label><input id="np" type="password" minlength="10" required autocomplete="new-password"></div>
+    <div class="field"><label for="np2">Confirm password</label><input id="np2" type="password" minlength="10" required autocomplete="new-password"></div>
+    <label class="check"><input type="checkbox" id="pwShow"> Show passwords</label>
+    <p><button class="btn secondary" type="button" id="pwGen">Generate a password</button></p>
+    <p class="hint">Share it in person. They can change it afterwards from the Password link in the top bar.</p>
+    <div class="actions"><button class="btn secondary" type="button" id="pwCancel">Cancel</button><button class="btn" type="submit">Reset password</button></div>
+  </form>
+</dialog>
+<script src="/js/app.js"></script>
+<script src="/js/clinical.js"></script>
+<script>
+(async () => {
+  const me = await App.init('staff');
+  if (!me) return;
+  const list = document.getElementById('list');
+  const count = document.getElementById('count');
+  const dlg = document.getElementById('pwDlg');
+  const np = document.getElementById('np');
+  const np2 = document.getElementById('np2');
+  let resetId = null;
+  if (me.role !== 'ADMIN') { count.textContent = ''; list.innerHTML = '<div class="card empty"><strong>Only an admin can see this page.</strong></div>'; return; }
+
+  async function load() {
+    const r = await App.api('/api/admin/users');
+    if (!r.ok) { count.textContent = ''; list.innerHTML = '<div class="card empty"><strong>Could not load staff accounts.</strong></div>'; return; }
+    const users = r.data;
+    const locked = users.filter((u) => Number(u.locked) === 1 && u.active).length;
+    count.textContent = users.length + (users.length === 1 ? ' account' : ' accounts') + (locked ? ' \u00b7 ' + locked + ' locked' : '');
+    list.innerHTML = users.map((u) => {
+      const self = u.username === me.username;
+      const isActive = u.active === true || Number(u.active) === 1;
+      const isLocked = Number(u.locked) === 1;
+      const initials = (u.username || '?').slice(0, 2).toUpperCase();
+      const role = u.role.charAt(0) + u.role.slice(1).toLowerCase();
+      const meta = [role, u.doctor_name ? Clinical.docName(u.doctor_name) : '', u.last_login ? 'Last login ' + Clinical.fmt(u.last_login) : 'Never logged in']
+        .filter(Boolean).join('  \u00b7  ');
+      let pills = isActive ? '<span class="pill">Active</span>' : '<span class="pill lock">Deactivated</span>';
+      if (isLocked && isActive) pills += ' <span class="pill alert">Locked</span>';
+      if (self) pills += ' <span class="pill amber">You</span>';
+      let actions = '';
+      if (!self) {
+        if (isActive) actions += '<button class="btn secondary" data-act="reset" data-id="' + u.user_id + '" data-name="' + App.esc(u.username) + '">Reset password</button>';
+        if (isLocked && isActive) actions += '<button class="btn secondary" data-act="unlock" data-id="' + u.user_id + '">Unlock</button>';
+        actions += isActive
+          ? '<button class="btn secondary" data-act="deactivate" data-id="' + u.user_id + '" data-name="' + App.esc(u.username) + '">Deactivate</button>'
+          : '<button class="btn secondary" data-act="reactivate" data-id="' + u.user_id + '">Reactivate</button>';
+      }
+      return '<div class="card patient" style="align-items:flex-start"><div class="avatar" aria-hidden="true">' + App.esc(initials) + '</div>' +
+        '<div class="info"><div class="name">' + App.esc(u.username) + ' ' + pills + '</div><div class="meta">' + App.esc(meta) + '</div></div>' +
+        '<div class="row-actions">' + actions + '</div></div>';
+    }).join('');
+
+    list.querySelectorAll('button[data-act]').forEach((b) => b.addEventListener('click', () => act(b)));
+  }
+
+  async function post(path, okText) {
+    const res = await App.api(path, { method: 'POST' });
+    if (res.ok) { App.toast(okText); await load(); }
+    else { App.toast((res.data && res.data.message) || 'That did not work.', 'err'); }
+  }
+
+  function act(b) {
+    const id = b.dataset.id;
+    if (b.dataset.act === 'reset') {
+      resetId = id;
+      document.getElementById('pwWho').textContent = 'Account: ' + b.dataset.name;
+      np.value = ''; np2.value = '';
+      np.type = 'password'; np2.type = 'password';
+      document.getElementById('pwShow').checked = false;
+      dlg.showModal();
+      np.focus();
+    } else if (b.dataset.act === 'deactivate') {
+      if (confirm('Deactivate ' + b.dataset.name + '? They will be logged out and unable to log in until reactivated.')) post('/api/admin/users/' + id + '/deactivate', 'Account deactivated.');
+    } else if (b.dataset.act === 'reactivate') {
+      post('/api/admin/users/' + id + '/reactivate', 'Account reactivated.');
+    } else if (b.dataset.act === 'unlock') {
+      post('/api/admin/users/' + id + '/unlock', 'Account unlocked.');
+    }
+  }
+
+  document.getElementById('pwCancel').addEventListener('click', () => dlg.close());
+  document.getElementById('pwShow').addEventListener('change', (e) => { np.type = np2.type = e.target.checked ? 'text' : 'password'; });
+  document.getElementById('pwGen').addEventListener('click', () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    const bytes = new Uint32Array(12);
+    crypto.getRandomValues(bytes);
+    const pw = Array.from(bytes, (n) => chars[n % chars.length]).join('');
+    np.value = pw; np2.value = pw;
+    np.type = np2.type = 'text';
+    document.getElementById('pwShow').checked = true;
+  });
+  document.getElementById('pwForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (np.value !== np2.value) { App.toast('The passwords do not match.', 'err'); return; }
+    const res = await App.api('/api/admin/users/' + resetId + '/reset-password', { method: 'POST', body: JSON.stringify({ newPassword: np.value }) });
+    if (res.ok) { dlg.close(); np.value = ''; np2.value = ''; App.toast('Password reset.'); await load(); }
+    else { App.toast((res.data && res.data.message) || 'Could not reset the password.', 'err'); }
+  });
+
+  await load();
+})();
+</script>
+</body>
+</html>

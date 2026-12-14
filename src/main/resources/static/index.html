@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IYIENU Patient System</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main class="page" id="main"></main>
+<script src="/js/app.js"></script>
+<script src="/js/clinical.js"></script>
+<script>
+(async () => {
+  const me = await App.init('home');
+  if (!me) return;
+  const cards = [{ href: '/patients.html', title: 'Patients', text: 'Browse and search registered patients.' }];
+  cards.push({ href: '/add-patient.html', title: 'Register a patient', text: 'Add a new patient record.' });
+  if (me.role === 'ADMIN') {
+    cards.push({ href: '/add-doctor.html', title: 'Doctors', text: 'Add doctors and see who is registered.' });
+    cards.push({ href: '/staff.html', title: 'Staff accounts', text: 'Create logins, reset passwords, unlock or deactivate accounts.' });
+    const bg = await App.api('/api/admin/break-glass');
+    const pending = bg.ok ? bg.data.filter((x) => !x.reviewed_at).length : 0;
+    cards.push({ href: '/break-glass.html', title: 'Break-glass log', text: pending ? pending + ' awaiting review.' : 'Nothing waiting for review.' });
+  }
+  let html = '<h1 id="hello"></h1><p class="lead" id="dateline"></p>' +
+    '<form action="/patients.html" method="get" class="toolbar card" style="align-items:flex-end" role="search">' +
+    '<div class="search"><label for="q">Search by patient ID, name or phone</label>' +
+    '<input id="q" name="q" type="search" inputmode="search" autocomplete="off" placeholder="For example 12 or Adaeze" required></div>' +
+    '<button class="btn" type="submit">Search</button></form>';
+
+  if (me.role === 'DOCTOR') {
+    const r = await App.api('/api/my-patients');
+    const mine = r.ok ? r.data : [];
+    html += '<div class="section-head" style="margin-top:1.5rem"><h2>My patients</h2>' +
+      (mine.length ? '<a href="/my-patients.html">See all (' + mine.length + ')</a>' : '') + '</div>';
+    if (!mine.length) {
+      html += '<div class="card empty"><strong>No patients assigned to you yet.</strong>Search for a patient and start an encounter, and they will appear here.</div>';
+    } else {
+      html += mine.slice(0, 5).map((p) => {
+        const initials = ((p.first_name || '?')[0] + ((p.last_name || '')[0] || '')).toUpperCase();
+        const a = App.age(p.date_of_birth);
+        const seen = p.last_encounter ? 'Last seen ' + Clinical.fmt(p.last_encounter) : 'No encounters yet';
+        const meta = ['ID ' + p.patient_id, a !== '' ? a + ' yrs' : '', seen].filter(Boolean).join('  \u00b7  ');
+        const open = Number(p.open_encounters) > 0 ? '<span class="pill amber">' + Number(p.open_encounters) + ' open</span>' : '';
+        return '<div class="card patient"><div class="avatar" aria-hidden="true">' + App.esc(initials) + '</div>' +
+          '<div class="info"><div class="name">' + App.esc(p.first_name + ' ' + p.last_name) + '</div><div class="meta">' + App.esc(meta) + '</div></div>' +
+          open + '<a class="btn secondary" href="/chart.html?id=' + p.patient_id + '">Open chart</a></div>';
+      }).join('');
+    }
+  }
+
+  html += '<div class="grid" style="margin-top:1.5rem">';
+  cards.forEach((c) => {
+    html += '<a class="card" href="' + c.href + '"><h2>' + App.esc(c.title) + '</h2><p>' + App.esc(c.text) + '</p></a>';
+  });
+  html += '</div>';
+  document.getElementById('main').innerHTML = html;
+
+  function tick() {
+    document.getElementById('hello').textContent = App.greeting() + ', ' + App.displayName(me);
+    document.getElementById('dateline').textContent = App.dateLine();
+  }
+  tick();
+  setInterval(tick, 30000);
+})();
+</script>
+</body>
+</html>

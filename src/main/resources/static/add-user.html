@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff logins - IYIENU</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main class="page">
+  <h1>Create a staff login</h1>
+  <p class="lead">For a doctor, <a href="/add-doctor.html">add the doctor record</a> first, then create the login here.</p>
+  <form id="f" class="card" autocomplete="off">
+    <div class="form-grid">
+      <div class="field"><label for="username">Username <span class="req">*</span></label><input id="username" name="username" required autocomplete="off"></div>
+      <div class="field"><label for="role">Role <span class="req">*</span></label>
+        <select id="role" name="role" required>
+          <option value="">Select a role</option>
+          <option value="DOCTOR">Doctor</option>
+          <option value="RECEPTIONIST">Receptionist</option>
+          <option value="ADMIN">Admin</option>
+        </select></div>
+      <div class="field" id="doctor-field" hidden><label for="doctorId">Which doctor? <span class="req">*</span></label>
+        <select id="doctorId" name="doctorId"><option value="">Select a doctor</option></select></div>
+      <div class="field"><label for="password">Temporary password <span class="req">*</span></label>
+        <input id="password" name="password" type="password" minlength="10" required autocomplete="new-password">
+        <div class="hint">At least 10 characters. Share it in person, and ask them to change it at first login.</div></div>
+      <div class="field"><label for="confirm">Confirm password <span class="req">*</span></label>
+        <input id="confirm" type="password" required autocomplete="new-password"></div>
+    </div>
+    <button class="btn" type="submit">Create login</button>
+  </form>
+</main>
+<script src="/js/app.js"></script>
+<script>
+(async () => {
+  const me = await App.init('staff');
+  if (!me) return;
+  const role = document.getElementById('role');
+  const docField = document.getElementById('doctor-field');
+  const docSelect = document.getElementById('doctorId');
+
+  const r = await App.api('/api/doctors');
+  if (r.ok) {
+    r.data.forEach((d) => {
+      const o = document.createElement('option');
+      o.value = d.doctor_id;
+      o.textContent = 'Dr. ' + d.name + (d.specialty ? ' (' + d.specialty + ')' : '');
+      docSelect.appendChild(o);
+    });
+  }
+
+  role.addEventListener('change', () => {
+    const isDoctor = role.value === 'DOCTOR';
+    docField.hidden = !isDoctor;
+    docSelect.required = isDoctor;
+  });
+
+  document.getElementById('f').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pw = document.getElementById('password').value;
+    if (pw !== document.getElementById('confirm').value) { App.toast('The passwords do not match.', 'err'); return; }
+    const btn = e.submitter;
+    btn.disabled = true;
+    const body = {
+      username: document.getElementById('username').value,
+      password: pw,
+      role: role.value,
+      doctorId: role.value === 'DOCTOR' && docSelect.value ? Number(docSelect.value) : null
+    };
+    const res = await App.api('/api/users', { method: 'POST', body: JSON.stringify(body) });
+    btn.disabled = false;
+    if (res.status === 403) { App.toast('Only an admin can create logins.', 'err'); return; }
+    if (res.ok) { App.toast('Login created.'); e.target.reset(); docField.hidden = true; }
+    else { App.toast((res.data && res.data.message) || 'Could not create the login.', 'err'); }
+  });
+})();
+</script>
+</body>
+</html>

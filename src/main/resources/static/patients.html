@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patients - IYIENU</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main class="page">
+  <h1>Patients</h1>
+  <form id="sf" class="toolbar" style="align-items:flex-end" role="search">
+    <div class="search">
+      <label for="q">Search by patient ID, name or phone</label>
+      <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="For example 12 or Adaeze">
+    </div>
+    <button class="btn" type="submit">Search</button>
+    <button class="btn secondary" type="button" id="clear" hidden>Show all</button>
+    <a class="btn secondary" href="/add-patient.html">Register a patient</a>
+  </form>
+  <p class="lead" id="count" aria-live="polite">Loading...</p>
+  <div id="list"></div>
+</main>
+<script src="/js/app.js"></script>
+<script>
+(async () => {
+  const me = await App.init('patients');
+  if (!me) return;
+  const q = document.getElementById('q');
+  const list = document.getElementById('list');
+  const count = document.getElementById('count');
+  const clear = document.getElementById('clear');
+  let seq = 0;
+  let timer = null;
+  let mine = new Set();
+  if (me.role === 'DOCTOR') {
+    const m = await App.api('/api/my-patients');
+    if (m.ok) mine = new Set(m.data.map((x) => x.patient_id));
+  }
+
+  function render(items, term) {
+    clear.hidden = !term;
+    if (!items.length) {
+      count.textContent = term ? 'No results for "' + term + '"' : 'No patients yet';
+      list.innerHTML = '<div class="card empty"><strong>No patients found.</strong>Check the ID or spelling, or register a new patient.</div>';
+      return;
+    }
+    let text = items.length + (items.length === 1 ? ' patient' : ' patients') + (term ? ' matching "' + term + '"' : '');
+    if (items.length === 100) text += '. Showing the first 100, so narrow your search.';
+    count.textContent = text;
+    list.innerHTML = items.map((p) => {
+      const initials = ((p.first_name || '?')[0] + ((p.last_name || '')[0] || '')).toUpperCase();
+      const a = App.age(p.date_of_birth);
+      const meta = ['ID ' + p.patient_id, a !== '' ? a + ' yrs' : '', p.phone || ''].filter(Boolean).join('  \u00b7  ');
+      const blood = p.blood_type ? '<span class="pill">' + App.esc(p.blood_type) + '</span>' : '';
+      const yours = mine.has(p.patient_id) ? '<span class="pill">Your patient</span>' : '';
+      let action = '';
+      if (me.role === 'DOCTOR') action = '<a class="btn secondary" href="/chart.html?id=' + p.patient_id + '">Open chart</a>';
+      if (me.role === 'ADMIN') action = '<a class="btn secondary" href="/team.html?id=' + p.patient_id + '">Care team</a>';
+      return '<div class="card patient"><div class="avatar" aria-hidden="true">' + App.esc(initials) + '</div>' +
+             '<div class="info"><div class="name">' + App.esc(p.first_name + ' ' + p.last_name) + '</div>' +
+             '<div class="meta">' + App.esc(meta) + '</div></div>' + yours + blood + action + '</div>';
+    }).join('');
+  }
+
+  async function run(term) {
+    const mineSeq = ++seq;
+    count.textContent = 'Searching...';
+    const r = await App.api('/api/patients' + (term ? '?q=' + encodeURIComponent(term) : ''));
+    if (mineSeq !== seq) return;
+    if (!r.ok) {
+      count.textContent = '';
+      list.innerHTML = '<div class="card empty"><strong>Could not load patients.</strong>Please refresh, or log in again.</div>';
+      return;
+    }
+    render(r.data, term);
+  }
+
+  function go() {
+    const term = q.value.trim();
+    history.replaceState(null, '', term ? '?q=' + encodeURIComponent(term) : location.pathname);
+    run(term);
+  }
+
+  document.getElementById('sf').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(timer); go(); });
+  q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(go, 400); });
+  clear.addEventListener('click', () => { q.value = ''; go(); q.focus(); });
+
+  q.value = new URLSearchParams(location.search).get('q') || '';
+  run(q.value.trim());
+})();
+</script>
+</body>
+</html>

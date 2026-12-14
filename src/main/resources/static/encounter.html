@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encounter - IYIENU</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main class="page">
+  <div id="head"></div>
+  <div class="enc-layout">
+    <nav class="card toc" id="toc" aria-label="Sections"></nav>
+    <div id="form-area"></div>
+  </div>
+</main>
+<dialog id="signDlg">
+  <h2>Sign and lock this encounter?</h2>
+  <p id="signMsg"></p>
+  <div class="actions">
+    <button class="btn secondary" id="signCancel" type="button">Cancel</button>
+    <button class="btn" id="signGo" type="button">Sign and lock</button>
+  </div>
+</dialog>
+<script src="/js/app.js"></script>
+<script src="/js/clinical.js"></script>
+<script>
+(async () => {
+  const me = await App.init('patients');
+  if (!me) return;
+  const esc = App.esc;
+  const params = new URLSearchParams(location.search);
+  const encId = params.get('id');
+  const newFor = params.get('patient');
+  const head = document.getElementById('head');
+  const area = document.getElementById('form-area');
+  const toc = document.getElementById('toc');
+  const dlg = document.getElementById('signDlg');
+  let enc = null, patient = null, allergies = [], diagnoses = [], addenda = [], dirty = false;
+
+  window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  if (me.role !== 'DOCTOR') {
+    head.innerHTML = '<div class="card empty"><strong>Clinical records are for doctors only.</strong>Ask an admin if you need access.</div>';
+    toc.hidden = true;
+    return;
+  }
+
+  const INFORMANT = [
+    { key: 'informantName', col: 'informant_name', label: 'Name' },
+    { key: 'informantRelationship', col: 'informant_relationship', label: 'Relationship to patient' },
+    { key: 'informantPhone', col: 'informant_phone', label: 'Phone' }
+  ];
+  const FIELDS = [
+    { key: 'presentingComplaint', col: 'presenting_complaint', title: 'Presenting complaint', hint: "The main problem, in the patient's own words.", rows: 3 },
+    { key: 'historyOfPresentingComplaint', col: 'history_of_presenting_complaint', title: 'History of presenting complaint', hint: 'Onset, duration, progression, aggravating and relieving factors, associated symptoms, severity.', rows: 6 },
+    { key: 'pastMedicalSurgicalHistory', col: 'past_medical_surgical_history', title: 'Past medical and surgical history', hint: '', rows: 4 },
+    { key: 'drugHistory', col: 'drug_history', title: 'Drug history', hint: 'Current medicines and any drug reactions.', rows: 4 },
+    { key: 'familyHistory', col: 'family_history', title: 'Family history', hint: '', rows: 4 },
+    { key: 'socialHistory', col: 'social_history', title: 'Social history', hint: '', rows: 4 },
+    { key: 'systemsReview', col: 'systems_review', title: 'Systemic review', hint: '', rows: 5 },
+    { key: 'summary', col: 'summary', title: 'Summary', hint: '', rows: 4 }
+  ];
+
+  function problem(text) {
+    head.innerHTML = '<div class="card empty"><strong>' + esc(text) + '</strong><a href="/patients.html">Back to patients</a></div>';
+    toc.hidden = true;
+  }
+
+  async function load() {
+    if (encId) {
+      const r = await App.api('/api/encounters/' + encodeURIComponent(encId));
+      if (r.status === 403 && r.data && r.data.code === 'NO_ACCESS') { location.href = '/chart.html?id=' + r.data.patientId; return; }
+      if (!r.ok) { problem('Encounter not found.'); return; }
+      enc = r.data.encounter;
+      patient = Object.assign({ patient_id: enc.patient_id }, r.data.patient);
+      allergies = r.data.allergies || [];
+      diagnoses = r.data.diagnoses || [];
+      addenda = r.data.addenda || [];
+    } else if (newFor) {
+      const pr = await App.api('/api/patients/' + encodeURIComponent(newFor));
+      if (!pr.ok) { problem('Patient not found.'); return; }
+      patient = pr.data;
+      enc = null;
+      const ar = await App.api('/api/patients/' + encodeURIComponent(newFor) + '/allergies');
+      if (ar.status === 403) { location.href = '/chart.html?id=' + encodeURIComponent(newFor); return; }
+      allergies = ar.ok ? ar.data : [];
+      diagnoses = [];
+      addenda = [];
+    } else {
+      problem('No patient or encounter selected.');
+      return;
+    }
+    dirty = false;
+    Clinical.setBanner(patient, allergies);
+    render();
+  }
+
+  let editable = false;
+
+  function isFilled(f) {
+    const el = document.getElementById('f-' + f.key);
+    if (el) return el.value.trim() !== '';
+    return !!(enc && enc[f.col]);
+  }
+
+  function renderToc(signed) {
+    const items = [];
+    items.push(['informant', 'Informant', INFORMANT.some(isFilled)]);
+    FIELDS.forEach((f) => items.push([f.key, f.title, isFilled(f)]));
+    items.push(['diagnoses', 'Diagnoses', diagnoses.length > 0]);
+    if (signed) items.push(['addenda', 'Addenda', addenda.length > 0]);
+    toc.innerHTML = '<strong style="display:block;margin-bottom:.5rem">Sections</strong>' + items.map((i) =>
+      '<a href="#sec-' + i[0] + '"><span class="dot' + (i[2] ? ' done' : '') + '"></span>' + esc(i[1]) + '</a>').join('');
+  }
+
+  function sec(id, title, inner, hint) {
+    return '<section class="card" id="sec-' + id + '"><div class="section-head"><h2 id="h-' + id + '">' + esc(title) + '</h2></div>' +
+      (hint ? '<p class="hint" style="margin-top:-.5rem">' + esc(hint) + '</p>' : '') + inner + '</section>';
+  }
+
+  function render() {
+    const isNew = !enc;
+    const mine = !!enc && me.doctorId != null && Number(enc.doctor_id) === Number(me.doctorId);
+    const signed = !!enc && enc.status === 'SIGNED';
+    editable = isNew ? me.doctorId != null : (enc.status === 'OPEN' && mine);
+    const age = App.age(patient.date_of_birth);
+    document.title = (isNew ? 'New encounter' : 'Encounter ' + enc.encounter_id) + ' - IYIENU';
+
+    let h = '<a href="/chart.html?id=' + encodeURIComponent(patient.patient_id) + '">\u2190 Back to chart</a>';
+    h += '<h1>' + (isNew ? 'New encounter' : 'Encounter #' + esc(enc.encounter_id)) + '</h1>';
+    if (!isNew) {
+      h += '<p class="lead">' + (signed ? '<span class="pill lock">Signed and locked</span> ' : '<span class="pill amber">Open</span> ') +
+        'Started ' + esc(Clinical.fmt(enc.encounter_date)) + (enc.doctor_name ? ' by ' + esc(Clinical.docName(enc.doctor_name)) : '') +
+        (signed && enc.signed_at ? '  \u00b7  Signed ' + esc(Clinical.fmt(enc.signed_at)) : '') + '</p>';
+    }
+    if (signed) h += '<div class="notice info">This encounter is signed and cannot be edited. Corrections go in as addenda at the bottom.</div>';
+    else if (!isNew && !mine) h += '<div class="notice warn">Only ' + esc(Clinical.docName(enc.doctor_name) || 'the doctor who opened it') + ' can edit this encounter until it is signed.</div>';
+    if (isNew && me.doctorId == null) h += '<div class="notice warn">Your login is not linked to a doctor record, so you cannot start encounters. Ask an admin to link it.</div>';
+    head.innerHTML = h;
+
+    const val = (f) => (enc ? (enc[f.col] || '') : '');
+    let body = '';
+
+    let inf = (age !== '' && age < 18) ? '<div class="notice warn">The patient is under 18. Record the parent or guardian here.</div>' : '';
+    if (editable) {
+      inf += '<div class="form-grid">' + INFORMANT.map((f) =>
+        '<div class="field"><label for="f-' + f.key + '">' + esc(f.label) + '</label><input id="f-' + f.key + '" data-clerk="1" value="' + esc(val(f)) + '"></div>').join('') + '</div>';
+    } else {
+      inf += '<dl class="dl">' + INFORMANT.map((f) => '<div><dt>' + esc(f.label) + '</dt><dd>' + (val(f) ? esc(val(f)) : '\u2014') + '</dd></div>').join('') + '</dl>';
+    }
+    body += sec('informant', 'Informant', inf, 'Leave empty if the patient gave the history themselves.');
+
+    FIELDS.forEach((f) => {
+      let inner;
+      if (editable) {
+        inner = '<textarea id="f-' + f.key + '" data-clerk="1" rows="' + f.rows + '" aria-labelledby="h-' + f.key + '">' + esc(val(f)) + '</textarea>';
+      } else {
+        inner = '<div class="readtext' + (val(f) ? '' : ' empty-val') + '">' + (val(f) ? esc(val(f)) : 'Not recorded') + '</div>';
+      }
+      body += sec(f.key, f.title, inner, f.hint);
+    });
+
+    let dx;
+    if (isNew) {
+      dx = '<p class="hint">Save the encounter first, then add diagnoses.</p>';
+    } else {
+      dx = diagnoses.length ? '<ul class="plain">' + diagnoses.map((d) =>
+        '<li><span class="pill' + (d.type === 'PRIMARY' ? '' : ' lock') + '">' + (d.type === 'PRIMARY' ? 'Primary' : 'Secondary') + '</span> <strong>' +
+        esc(d.description) + '</strong>' + (d.icd10_code ? ' <span class="hint">(' + esc(d.icd10_code) + ')</span>' : '') + '</li>').join('') + '</ul>'
+        : '<p class="hint">No diagnosis recorded.</p>';
+      if (editable) {
+        dx += '<details><summary>Add a diagnosis</summary><form id="dx-form" autocomplete="off"><div class="form-grid">' +
+          '<div class="field"><label for="dx-desc">Diagnosis</label><input id="dx-desc" name="description" required></div>' +
+          '<div class="field"><label for="dx-code">ICD-10 code <span class="hint">(optional)</span></label><input id="dx-code" name="icd10Code"></div>' +
+          '<div class="field"><label for="dx-type">Type</label><select id="dx-type" name="type"><option value="PRIMARY">Primary</option><option value="SECONDARY">Secondary</option></select></div></div>' +
+          '<button class="btn" type="submit">Add diagnosis</button></form></details>';
+      }
+    }
+    body += sec('diagnoses', 'Diagnoses', dx, '');
+
+    if (signed) {
+      let ad = addenda.length ? '<div class="timeline">' + addenda.map((a) =>
+        '<div class="entry"><div class="when">' + esc(Clinical.fmt(a.created_at)) + '  \u00b7  ' + esc(a.username) + '</div><div class="readtext">' + esc(a.note) + '</div></div>').join('') + '</div>'
+        : '<p class="hint">No addenda yet.</p>';
+      ad += '<form id="ad-form" autocomplete="off"><div class="field"><label for="ad-note">New addendum</label><textarea id="ad-note" name="note" rows="3" required></textarea></div>' +
+        '<button class="btn" type="submit">Add addendum</button></form>';
+      body += sec('addenda', 'Addenda', ad, 'Corrections and new information are added here with the date and author.');
+    }
+
+    if (editable) {
+      body += '<div class="card actions"><button class="btn" id="save" type="button">' + (isNew ? 'Save encounter' : 'Save changes') + '</button>' +
+        (isNew ? '' : '<button class="btn secondary" id="sign" type="button">Sign and lock</button>') +
+        '<a class="btn secondary" href="/chart.html?id=' + encodeURIComponent(patient.patient_id) + '">Back to chart</a></div>';
+    }
+
+    area.innerHTML = '<div class="stack">' + body + '</div>';
+    toc.hidden = false;
+    renderToc(signed);
+
+    area.querySelectorAll('[data-clerk]').forEach((el) => el.addEventListener('input', () => { dirty = true; renderToc(signed); }));
+    const saveBtn = document.getElementById('save');
+    if (saveBtn) saveBtn.addEventListener('click', save);
+    const signBtn = document.getElementById('sign');
+    if (signBtn) signBtn.addEventListener('click', askSign);
+
+    const df = document.getElementById('dx-form');
+    if (df) df.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (dirty) { App.toast('Save your changes first, then add the diagnosis.', 'err'); return; }
+      const r = await App.api('/api/encounters/' + enc.encounter_id + '/diagnoses',
+        { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(df))) });
+      if (r.ok) { App.toast('Diagnosis added.'); await load(); }
+      else { App.toast((r.data && r.data.message) || 'Could not add the diagnosis.', 'err'); }
+    });
+
+    const af = document.getElementById('ad-form');
+    if (af) af.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await App.api('/api/encounters/' + enc.encounter_id + '/addenda',
+        { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(af))) });
+      if (r.ok) { App.toast('Addendum recorded.'); await load(); }
+      else { App.toast((r.data && r.data.message) || 'Could not add the addendum.', 'err'); }
+    });
+  }
+
+  function collect() {
+    const o = {};
+    INFORMANT.concat(FIELDS).forEach((f) => { o[f.key] = document.getElementById('f-' + f.key).value.trim(); });
+    return o;
+  }
+
+  async function save() {
+    const body = collect();
+    const btn = document.getElementById('save');
+    if (!enc) {
+      if (!body.presentingComplaint) {
+        App.toast('Add the presenting complaint first.', 'err');
+        document.getElementById('f-presentingComplaint').focus();
+        return;
+      }
+      body.patientId = Number(patient.patient_id);
+      btn.disabled = true;
+      const r = await App.api('/api/encounters', { method: 'POST', body: JSON.stringify(body) });
+      btn.disabled = false;
+      if (r.ok) { dirty = false; location.href = '/encounter.html?id=' + r.data.encounterId; }
+      else { App.toast((r.data && r.data.message) || 'Could not save the encounter.', 'err'); }
+      return;
+    }
+    btn.disabled = true;
+    const r = await App.api('/api/encounters/' + enc.encounter_id, { method: 'PUT', body: JSON.stringify(body) });
+    btn.disabled = false;
+    if (r.ok) { dirty = false; App.toast('Changes saved.'); await load(); }
+    else { App.toast((r.data && r.data.message) || 'Could not save the changes.', 'err'); }
+  }
+
+  function askSign() {
+    if (dirty) { App.toast('Save your changes before signing.', 'err'); return; }
+    document.getElementById('signMsg').innerHTML = 'Once signed, this encounter is locked. Corrections can only be added as addenda.' +
+      (diagnoses.length ? '' : '<br><strong>No diagnosis is recorded yet.</strong>');
+    dlg.showModal();
+  }
+  document.getElementById('signCancel').addEventListener('click', () => dlg.close());
+  document.getElementById('signGo').addEventListener('click', async () => {
+    const r = await App.api('/api/encounters/' + enc.encounter_id + '/sign', { method: 'POST' });
+    dlg.close();
+    if (r.ok) { App.toast('Encounter signed and locked.'); await load(); }
+    else { App.toast((r.data && r.data.message) || 'Could not sign the encounter.', 'err'); }
+  });
+
+  await load();
+})();
+</script>
+</body>
+</html>

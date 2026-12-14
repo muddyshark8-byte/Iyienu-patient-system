@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patient chart - IYIENU</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main class="page"><div id="content"></div></main>
+<script src="/js/app.js"></script>
+<script src="/js/clinical.js"></script>
+<script>
+(async () => {
+  const me = await App.init('patients');
+  if (!me) return;
+  const esc = App.esc;
+  const content = document.getElementById('content');
+  const id = new URLSearchParams(location.search).get('id');
+  const ROLE = { PRIMARY: 'Primary', CONSULTING: 'Consulting', COVERING: 'Covering' };
+
+  if (me.role !== 'DOCTOR') {
+    content.innerHTML = '<div class="card empty"><strong>Clinical records are for doctors only.</strong>Ask an admin if you need access.</div>';
+    return;
+  }
+  if (!id) {
+    content.innerHTML = '<div class="card empty"><strong>No patient selected.</strong><a href="/patients.html">Choose a patient</a></div>';
+    return;
+  }
+  const first = await Promise.all([
+    App.api('/api/patients/' + encodeURIComponent(id)),
+    App.api('/api/patients/' + encodeURIComponent(id) + '/access')
+  ]);
+  if (!first[0].ok) {
+    content.innerHTML = '<div class="card empty"><strong>Patient not found.</strong><a href="/patients.html">Back to patients</a></div>';
+    return;
+  }
+  const patient = first[0].data;
+  const access = first[1].ok ? first[1].data.access : 'NONE';
+  const dash = (v) => (v ? esc(v) : '\u2014');
+
+  function renderBlocked() {
+    Clinical.setBanner(patient, null);
+    const reasons = [
+      ['COVERING', 'Covering for a colleague', 'You are looking after their patients for now.'],
+      ['CONSULT', 'Asked to give an opinion', 'Another doctor has asked you to review this patient.'],
+      ['HANDOVER', "Taking over this patient's care", 'Care is being handed over to you.'],
+      ['EMERGENCY', 'Emergency', 'Immediate care is needed and cannot wait.']
+    ];
+    content.innerHTML =
+      '<section class="card" style="max-width:640px"><h1 style="font-size:1.4rem">You are not on this patient\u2019s care team</h1>' +
+      '<p class="lead">Opening this chart is recorded and reviewed by an administrator. Choose the reason that applies.</p>' +
+      '<form id="bg" autocomplete="off"><fieldset><legend>Reason for opening this chart</legend>' +
+      reasons.map((r, i) => '<label class="choice"><input type="radio" name="reason" value="' + r[0] + '"' + (i === 0 ? ' checked' : '') + '>' +
+        '<span><strong>' + esc(r[1]) + '</strong><span class="hint">' + esc(r[2]) + '</span></span></label>').join('') +
+      '</fieldset><div class="field"><label for="note">Note <span class="hint">(required unless it is an emergency)</span></label>' +
+      '<textarea id="note" name="note" rows="3" maxlength="500"></textarea>' +
+      '<div class="hint">Do not put clinical details in this note. Administrators read it.</div></div>' +
+      '<div class="actions"><button class="btn" type="submit">Open chart</button>' +
+      '<a class="btn secondary" href="/patients.html">Cancel</a></div></form></section>';
+    document.getElementById('bg').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.submitter;
+      btn.disabled = true;
+      const body = { reason: new FormData(e.target).get('reason'), note: document.getElementById('note').value };
+      const r = await App.api('/api/patients/' + encodeURIComponent(id) + '/break-glass', { method: 'POST', body: JSON.stringify(body) });
+      if (r.ok) { location.reload(); return; }
+      btn.disabled = false;
+      App.toast((r.data && r.data.message) || 'Could not record access.', 'err');
+    });
+  }
+
+  if (access === 'NONE') { renderBlocked(); return; }
+
+  let notice = '';
+  if (access === 'BREAK_GLASS') {
+    notice = '<div class="notice warn">You opened this chart with break-glass access. It was recorded and will be reviewed. Access lasts 8 hours.</div>';
+  } else if (access === 'UNASSIGNED') {
+    notice = '<div class="notice info">No doctor is assigned to this patient yet. When you start an encounter you become the primary doctor.</div>';
+  }
+
+  function render(allergies, encounters, team) {
+    const encRows = encounters.length ? encounters.map((e) => {
+      const st = e.status === 'SIGNED' ? '<span class="pill lock">Signed</span>' : '<span class="pill amber">Open</span>';
+      const who = e.doctor_name ? '  \u00b7  ' + Clinical.docName(e.doctor_name) : '';
+      return '<a class="card patient" href="/encounter.html?id=' + e.encounter_id + '">' +
+        '<div class="info"><div class="name">' + esc(Clinical.shorten(e.presenting_complaint)) + '</div>' +
+        '<div class="meta">' + esc(Clinical.fmt(e.encounter_date) + who) + '</div></div>' + st + '</a>';
+    }).join('') : '<div class="empty"><strong>No encounters yet.</strong>Start the first one when the patient is seen.</div>';
+
+    const alRows = allergies.length ? '<ul class="plain">' + allergies.map((a) =>
+      '<li><strong>' + esc(a.allergy_name) + '</strong>' +
+      (a.severity ? ' <span class="pill alert">' + esc(a.severity) + '</span>' : '') +
+      (a.reaction ? ' \u2013 ' + esc(a.reaction) : '') + '</li>').join('') + '</ul>'
+      : '<p class="hint">No allergies on record. Confirm with the patient.</p>';
+
+    const teamRows = team.length ? '<ul class="plain">' + team.map((t) =>
+      '<li><strong>' + esc(Clinical.docName(t.doctor_name)) + '</strong> <span class="pill">' + esc(ROLE[t.role] || t.role) + '</span>' +
+      (t.specialty ? ' <span class="hint">' + esc(t.specialty) + '</span>' : '') + '</li>').join('') + '</ul>'
+      : '<p class="hint">No doctor assigned yet.</p>';
+
+    content.innerHTML =
+      '<div class="stack">' + notice +
+      '<div class="section-head"><h1 style="margin:0">Patient chart</h1>' +
+      '<a class="btn" href="/encounter.html?patient=' + encodeURIComponent(patient.patient_id) + '">New encounter</a></div>' +
+      '<section class="card"><div class="section-head"><h2>Encounters</h2></div>' + encRows + '</section>' +
+      '<section class="card"><div class="section-head"><h2>Allergies</h2></div>' + alRows +
+      '<details><summary>Record an allergy</summary>' +
+      '<form id="allergy-form" autocomplete="off"><div class="form-grid">' +
+      '<div class="field"><label for="allergyName">Allergen</label><input id="allergyName" name="allergyName" required></div>' +
+      '<div class="field"><label for="severity">Severity</label><select id="severity" name="severity"><option value="">Not stated</option><option>Mild</option><option>Moderate</option><option>Severe</option></select></div>' +
+      '<div class="field"><label for="reaction">Reaction</label><input id="reaction" name="reaction"></div></div>' +
+      '<button class="btn" type="submit">Save allergy</button></form></details></section>' +
+      '<section class="card"><div class="section-head"><h2>Care team</h2></div>' + teamRows + '</section>' +
+      '<section class="card"><div class="section-head"><h2>Background</h2></div><dl class="dl">' +
+      '<div><dt>Occupation</dt><dd>' + dash(patient.occupation) + '</dd></div>' +
+      '<div><dt>Religion</dt><dd>' + dash(patient.religion) + '</dd></div>' +
+      '<div><dt>State of origin</dt><dd>' + dash(patient.state_of_origin) + '</dd></div>' +
+      '<div><dt>Marital status</dt><dd>' + dash(patient.marital_status) + '</dd></div>' +
+      '<div><dt>Education</dt><dd>' + dash(patient.education_level) + '</dd></div>' +
+      '<div><dt>Phone</dt><dd>' + dash(patient.phone) + '</dd></div>' +
+      '<div><dt>Address</dt><dd>' + dash(patient.address) + '</dd></div>' +
+      '<div><dt>Insurance</dt><dd>' + dash([patient.insurance_provider, patient.insurance_policy_number].filter(Boolean).join(' \u00b7 ')) + '</dd></div>' +
+      '</dl></section></div>';
+
+    document.getElementById('allergy-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.submitter;
+      btn.disabled = true;
+      const r = await App.api('/api/patients/' + encodeURIComponent(id) + '/allergies',
+        { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+      btn.disabled = false;
+      if (r.ok) { App.toast('Allergy recorded.'); await loadAll(); }
+      else { App.toast((r.data && r.data.message) || 'Could not save the allergy.', 'err'); }
+    });
+  }
+
+  async function loadAll() {
+    const base = '/api/patients/' + encodeURIComponent(id);
+    const res = await Promise.all([App.api(base + '/allergies'), App.api(base + '/encounters'), App.api(base + '/team')]);
+    if (res.some((r) => r.status === 403 && r.data && r.data.code === 'NO_ACCESS')) { location.reload(); return; }
+    const allergies = res[0].ok ? res[0].data : [];
+    Clinical.setBanner(patient, allergies);
+    render(allergies, res[1].ok ? res[1].data : [], res[2].ok ? res[2].data : []);
+  }
+  await loadAll();
+})();
+</script>
+</body>
+</html>
