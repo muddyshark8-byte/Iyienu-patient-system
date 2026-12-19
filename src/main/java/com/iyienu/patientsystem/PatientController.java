@@ -28,6 +28,11 @@ public class PatientController {
             return jdbc.queryForList(base + " ORDER BY patient_id DESC LIMIT 100");
         }
         String term = q.trim();
+        if (term.matches("\\d{1,6}")) {
+            int pid = Integer.parseInt(term);
+            audit.log("SEARCH_PATIENTS", "patient", pid);
+            return jdbc.queryForList(base + " AND patient_id = ?", pid);
+        }
         String like = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         int id = term.matches("\\d{1,9}") ? Integer.parseInt(term) : -1;
         audit.log("SEARCH_PATIENTS", "patient", id > 0 ? id : null);

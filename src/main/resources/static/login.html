@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Log in - IYIENU</title>
+<title>Log in - UONTH</title>
 <link rel="stylesheet" href="/css/app.css">
 <style>
   .status { display: flex; align-items: center; gap: .7rem; margin-top: 1rem; padding: .7rem .9rem; border-radius: 10px; background: var(--teal-soft); color: var(--teal-dark); font-weight: 600; }
@@ -20,11 +20,8 @@
 <body>
 <div class="login-wrap">
   <main class="card login-card">
-    <div class="login-brand">
-      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
-      IYIENU Patient System
-    </div>
-    <p class="lead" style="margin-bottom:1rem">Log in to continue.</p>
+    <div class="login-head"><span class="logo-crop login-logo" role="img" aria-label="University on the Niger and Iyienu Mission Hospital emblems"></span><h1 class="login-title">UONTH Patient System</h1><p class="login-sub">University on the Niger Teaching Hospital, Iyienu, Anambra</p></div>
+    
     <div id="notice" role="alert"></div>
     <form method="post" action="/login" id="f">
       <input type="hidden" name="_csrf" id="csrf">

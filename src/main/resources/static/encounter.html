@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Encounter - IYIENU</title>
+<title>Encounter - UONTH</title>
 <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
@@ -24,6 +24,7 @@
 </dialog>
 <script src="/js/app.js"></script>
 <script src="/js/clinical.js"></script>
+<script src="/js/encounter-draft.js"></script>
 <script>
 (async () => {
   const me = await App.init('patients');
@@ -125,7 +126,7 @@
     const signed = !!enc && enc.status === 'SIGNED';
     editable = isNew ? me.doctorId != null : (enc.status === 'OPEN' && mine);
     const age = App.age(patient.date_of_birth);
-    document.title = (isNew ? 'New encounter' : 'Encounter ' + enc.encounter_id) + ' - IYIENU';
+    document.title = (isNew ? 'New encounter' : 'Encounter ' + enc.encounter_id) + ' - UONTH';
 
     let h = '<a href="/chart.html?id=' + encodeURIComponent(patient.patient_id) + '">\u2190 Back to chart</a>';
     h += '<h1>' + (isNew ? 'New encounter' : 'Encounter #' + esc(enc.encounter_id)) + '</h1>';

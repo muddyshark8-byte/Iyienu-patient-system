@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IYIENU Patient System</title>
+<title>UONTH Patient System</title>
 <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
@@ -23,7 +23,7 @@
     const pending = bg.ok ? bg.data.filter((x) => !x.reviewed_at).length : 0;
     cards.push({ href: '/break-glass.html', title: 'Break-glass log', text: pending ? pending + ' awaiting review.' : 'Nothing waiting for review.' });
   }
-  let html = '<h1 id="hello"></h1><p class="lead" id="dateline"></p>' +
+  let html = '<div class="hero"><span class="logo-crop" role="img" aria-label="University on the Niger and Iyienu Mission Hospital emblems"></span><div><div class="hero-title">University on the Niger Teaching Hospital</div><div class="hero-sub">Iyienu, Anambra &middot; Patient System</div></div></div><h1 id="hello"></h1><p class="lead" id="dateline"></p>' +
     '<form action="/patients.html" method="get" class="toolbar card" style="align-items:flex-end" role="search">' +
     '<div class="search"><label for="q">Search by patient ID, name or phone</label>' +
     '<input id="q" name="q" type="search" inputmode="search" autocomplete="off" placeholder="For example 12 or Adaeze" required></div>' +
@@ -56,6 +56,20 @@
   });
   html += '</div>';
   document.getElementById('main').innerHTML = html;
+
+  const main = document.getElementById('main');
+  const head = main.querySelector('.section-head');
+  const grid = main.querySelector('.grid');
+  if (head && grid) {
+    const cols = document.createElement('div');
+    cols.className = 'home-cols';
+    const left = document.createElement('div');
+    main.insertBefore(cols, head);
+    let el = head;
+    while (el && el !== grid) { const next = el.nextElementSibling; left.appendChild(el); el = next; }
+    cols.append(left, grid);
+    grid.querySelectorAll('a.card').forEach((a) => { if (a.textContent.startsWith('Clinical workspace')) a.remove(); });
+  }
 
   function tick() {
     document.getElementById('hello').textContent = App.greeting() + ', ' + App.displayName(me);

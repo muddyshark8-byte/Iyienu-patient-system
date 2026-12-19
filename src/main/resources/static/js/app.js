@@ -77,6 +77,7 @@ const App = (() => {
   }
 
   async function logout() {
+    Object.keys(sessionStorage).filter((k) => k.startsWith('draft:')).forEach((k) => sessionStorage.removeItem(k));
     try { await fetch('/logout', { method: 'POST', headers: await csrfHeaders() }); } catch (e) { /* ignore */ }
     location.href = '/login.html';
   }
@@ -154,7 +155,7 @@ const App = (() => {
       '<a href="' + l[1] + '"' + (l[0] === active ? ' aria-current="page"' : '') + '>' + l[2] + '</a>').join('');
     document.body.insertAdjacentHTML('afterbegin',
       '<header class="topbar"><div class="topbar-inner">' +
-      '<a class="brand" href="/"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>IYIENU</a>' +
+      '<a class="brand" href="/"><span class="logo-wrap"><span class="logo-crop" role="img" aria-label="University on the Niger and Iyienu Mission Hospital emblems"></span></span><span class="brand-text">UONTH Patient System</span></a>' +
       '<nav class="nav" aria-label="Main">' + nav + '</nav>' +
       '<div class="user"><span class="who">' + esc(displayName(me)) + '</span>' +
       '<span class="pill">' + esc(me.role.charAt(0) + me.role.slice(1).toLowerCase()) + '</span>' +
