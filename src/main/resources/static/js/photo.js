@@ -6,6 +6,7 @@
   const ids = new Set(await r.json());
   const ver = {};
   const say = (m, k) => (window.App ? App.toast(m, k) : alert(m));
+  const CAM = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
 
   function pidOf(el) {
     const box = el.closest('.card.patient, .banner');
@@ -25,6 +26,7 @@
         av.style.backgroundImage = '';
       }
     });
+    document.querySelectorAll('.photo-remove[data-ph="' + pid + '"]').forEach((b) => { b.hidden = !ids.has(pid); });
   }
 
   async function shrink(file) {
@@ -43,7 +45,6 @@
   }
 
   async function upload(pid, file) {
-    if (!file) return;
     try {
       const blob = await shrink(file);
       const res = await fetch('/api/patients/' + pid + '/photo', {
@@ -54,21 +55,9 @@
   }
 
   async function remove(pid) {
-    if (!ids.has(pid)) { say('This patient has no photo.', 'err'); return; }
     if (!confirm('Remove this patient\u2019s photo?')) return;
     const res = await fetch('/api/patients/' + pid + '/photo', { method: 'DELETE', headers: await csrf() });
     if (res.ok) { ids.delete(pid); paint(pid); say('Photo removed.'); } else say('Could not remove the photo.', 'err');
-  }
-
-  function picker(pid, text) {
-    const label = document.createElement('label');
-    label.className = 'btn secondary photo-btn';
-    label.textContent = text;
-    const input = document.createElement('input');
-    input.type = 'file'; input.accept = 'image/*'; input.style.display = 'none';
-    input.addEventListener('change', () => { upload(pid, input.files[0]); input.value = ''; });
-    label.appendChild(input);
-    return label;
   }
 
   function upgrade() {
@@ -76,19 +65,40 @@
       const pid = pidOf(av);
       if (!pid) return;
       av.dataset.ph = pid;
-      paint(pid);
-      const card = av.closest('.card.patient');
-      if (card && location.pathname === '/patients.html') card.appendChild(picker(pid, 'Photo'));
+      av.removeAttribute('aria-hidden');
+
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.hidden = true;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cam-badge';
+      b.setAttribute('aria-label', 'Add or change patient photo');
+      b.title = 'Add or change photo';
+      b.innerHTML = CAM;
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); input.click(); });
+      input.addEventListener('change', async () => {
+        const f = input.files[0];
+        input.value = '';
+        if (!f) return;
+        b.disabled = true;
+        await upload(pid, f);
+        b.disabled = false;
+      });
+      av.append(input, b);
+
       const banner = av.closest('.banner');
       if (banner && location.pathname === '/chart.html') {
-        const box = document.createElement('div');
-        box.className = 'row-actions';
         const rm = document.createElement('button');
-        rm.type = 'button'; rm.className = 'btn secondary photo-btn'; rm.textContent = 'Remove photo';
+        rm.type = 'button';
+        rm.className = 'btn secondary photo-btn photo-remove';
+        rm.dataset.ph = pid;
+        rm.textContent = 'Remove photo';
         rm.addEventListener('click', () => remove(pid));
-        box.append(picker(pid, 'Change photo'), rm);
-        banner.querySelector('.banner-inner').appendChild(box);
+        banner.querySelector('.banner-inner').appendChild(rm);
       }
+      paint(pid);
     });
   }
 

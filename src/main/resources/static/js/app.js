@@ -71,7 +71,15 @@ const App = (() => {
     el.id = 'toast';
     el.className = 'toast' + (kind === 'err' ? ' err' : '');
     el.setAttribute('role', 'status');
-    el.textContent = message;
+    const txt = document.createElement('span');
+    txt.textContent = message;
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'toast-x';
+    x.setAttribute('aria-label', 'Dismiss message');
+    x.textContent = '\u00d7';
+    x.addEventListener('click', () => el.remove());
+    el.append(txt, x);
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 4000);
   }
