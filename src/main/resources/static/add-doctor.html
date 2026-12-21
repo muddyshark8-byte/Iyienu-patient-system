@@ -31,6 +31,14 @@
   const me = await App.init('add-doctor');
   if (!me) return;
   const list = document.getElementById('list');
+  list.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-doc]');
+    if (!b) return;
+    if (!confirm('Deactivate ' + b.dataset.name + '? They leave the doctor list. Deactivate their login separately under Staff.')) return;
+    const r = await App.api('/api/doctors/' + b.dataset.doc + '/deactivate', { method: 'POST' });
+    if (r.ok) { App.toast('Doctor deactivated.'); load(); }
+    else { App.toast((r.data && r.data.message) || 'Could not deactivate.', 'err'); }
+  });
 
   async function load() {
     const r = await App.api('/api/doctors');
@@ -41,7 +49,7 @@
       const meta = ['ID ' + d.doctor_id, d.specialty || '', d.phone || ''].filter(Boolean).join('  \u00b7  ');
       return '<div class="card patient"><div class="avatar" aria-hidden="true">' + App.esc(initials) + '</div>' +
              '<div class="info"><div class="name">Dr. ' + App.esc(d.name.replace(/^dr\.?\s+/i, '')) + '</div>' +
-             '<div class="meta">' + App.esc(meta) + '</div></div></div>';
+             '<div class="meta">' + App.esc(meta) + '</div></div><button type="button" class="btn secondary" data-doc="' + d.doctor_id + '" data-name="' + App.esc(d.name) + '">Deactivate</button></div>';
     }).join('');
   }
   await load();

@@ -63,15 +63,36 @@
   const me = await App.init('add-patient');
   if (!me) return;
   document.getElementById('dateOfBirth').max = new Date().toISOString().slice(0, 10);
+  const editId = new URLSearchParams(location.search).get('id');
+  if (editId) {
+    document.title = 'Edit patient - UONTH';
+    document.querySelector('h1').textContent = 'Edit patient details';
+    document.querySelector('.lead').textContent = 'Change what is wrong, then save. Every change is recorded.';
+    document.querySelector('#f button[type="submit"]').textContent = 'Save changes';
+    const pr = await App.api('/api/patients/' + encodeURIComponent(editId));
+    if (!pr.ok || pr.data.restricted) {
+      App.toast(pr.ok ? 'You are not on this patient\u2019s care team.' : 'Patient not found.', 'err');
+      setTimeout(() => { location.href = '/patients.html'; }, 1500);
+      return;
+    }
+    const map = { firstName: 'first_name', lastName: 'last_name', dateOfBirth: 'date_of_birth', gender: 'gender', phone: 'phone',
+      address: 'address', bloodType: 'blood_type', insuranceProvider: 'insurance_provider', insurancePolicyNumber: 'insurance_policy_number',
+      occupation: 'occupation', religion: 'religion', stateOfOrigin: 'state_of_origin', maritalStatus: 'marital_status', educationLevel: 'education_level' };
+    Object.keys(map).forEach((k) => {
+      const el = document.getElementById(k);
+      const v = pr.data[map[k]];
+      if (el && v != null) el.value = k === 'dateOfBirth' ? String(v).slice(0, 10) : v;
+    });
+  }
   document.getElementById('f').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = e.submitter;
     btn.disabled = true;
     const body = Object.fromEntries(new FormData(e.target));
-    const r = await App.api('/api/patients', { method: 'POST', body: JSON.stringify(body) });
+    const r = await App.api(editId ? '/api/patients/' + encodeURIComponent(editId) : '/api/patients', { method: editId ? 'PUT' : 'POST', body: JSON.stringify(body) });
     btn.disabled = false;
     if (r.status === 403) { App.toast('Your role cannot register patients.', 'err'); return; }
-    if (r.ok) { App.toast('Patient saved.'); e.target.reset(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (r.ok) { App.toast('Patient saved.'); if (editId) { setTimeout(() => { location.href = '/patients.html?q=' + encodeURIComponent(editId); }, 800); return; } e.target.reset(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     else { App.toast((r.data && r.data.message) || 'Could not save the patient.', 'err'); }
   });
 })();

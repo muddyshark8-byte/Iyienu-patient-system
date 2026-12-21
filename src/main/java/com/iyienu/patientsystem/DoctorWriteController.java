@@ -39,6 +39,10 @@ public class DoctorWriteController {
     @Transactional
     @PostMapping("/api/doctors/{id}/deactivate")
     public ResponseEntity<Map<String, String>> deactivate(@PathVariable int id) {
+        Integer open = jdbc.queryForObject("SELECT COUNT(*) FROM encounters WHERE doctor_id = ? AND status = 'OPEN'", Integer.class, id);
+        if (open != null && open > 0) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "This doctor still has " + open + " open encounter(s). Ask them to sign them first."));
+        }
         int rows = jdbc.update("UPDATE doctors SET active = FALSE WHERE doctor_id = ? AND active = TRUE", id);
         if (rows == 0) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Doctor not found."));

@@ -35,6 +35,14 @@
   const count = document.getElementById('count');
   const clear = document.getElementById('clear');
   let seq = 0;
+  list.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-del]');
+    if (!b) return;
+    if (!confirm('Deactivate ' + b.dataset.name + '? They will no longer appear in lists or searches.')) return;
+    const r = await App.api('/api/patients/' + b.dataset.del + '/deactivate', { method: 'POST' });
+    if (r.ok) { App.toast('Patient deactivated.'); go(); }
+    else { App.toast((r.data && r.data.message) || 'Could not deactivate.', 'err'); }
+  });
   let timer = null;
   let mine = new Set();
   if (me.role === 'DOCTOR') {
@@ -59,11 +67,12 @@
       const blood = p.blood_type ? '<span class="pill">' + App.esc(p.blood_type) + '</span>' : '';
       const yours = mine.has(p.patient_id) ? '<span class="pill">Your patient</span>' : '';
       let action = '';
+      const edit = '<a class="btn secondary" href="/add-patient.html?id=' + p.patient_id + '">Edit</a>' + (me.role === 'ADMIN' ? '<button type="button" class="btn secondary" data-del="' + p.patient_id + '" data-name="' + App.esc(p.first_name + ' ' + p.last_name) + '">Deactivate</button>' : '');
       if (me.role === 'DOCTOR') action = '<a class="btn secondary" href="/chart.html?id=' + p.patient_id + '">Open chart</a>';
       if (me.role === 'ADMIN') action = '<a class="btn secondary" href="/team.html?id=' + p.patient_id + '">Care team</a>';
       return '<div class="card patient"><div class="avatar" aria-hidden="true">' + App.esc(initials) + '</div>' +
              '<div class="info"><div class="name">' + App.esc(p.first_name + ' ' + p.last_name) + '</div>' +
-             '<div class="meta">' + App.esc(meta) + '</div></div>' + yours + blood + action + '</div>';
+             '<div class="meta">' + App.esc(meta) + '</div></div>' + yours + blood + action + edit + '</div>';
     }).join('');
   }
 

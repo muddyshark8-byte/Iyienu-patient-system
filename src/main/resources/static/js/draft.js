@@ -1,4 +1,5 @@
 (async () => {
+  if (new URLSearchParams(location.search).has('id')) return;
   const form = document.getElementById('f');
   const res = await fetch('/api/me', { headers: { Accept: 'application/json' } });
   if (!res.ok) return;

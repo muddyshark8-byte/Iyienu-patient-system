@@ -29,6 +29,7 @@ public class SecurityConfig {
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/patients/*/break-glass").hasRole("DOCTOR")
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/patients/*/team").hasAnyRole("ADMIN", "DOCTOR")
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/patients/*/team", "/api/patients/*/team/*/end").hasRole("ADMIN")
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/patients/*/deactivate").hasRole("ADMIN")
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/patients").hasAnyRole("ADMIN", "RECEPTIONIST", "DOCTOR")
                 .requestMatchers("/api/patients/*/allergies", "/api/patients/*/encounters").hasRole("DOCTOR")
                 .requestMatchers("/api/patients", "/api/patients/**", "/api/doctors")

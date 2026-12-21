@@ -173,7 +173,7 @@ const App = (() => {
     const links = [['home', '/', 'Home'], ['patients', '/patients.html', 'Patients']];
     if (me.role === 'DOCTOR') links.push(['my-patients', '/my-patients.html', 'My patients']);
     if (me.role === 'ADMIN' || me.role === 'RECEPTIONIST' || me.role === 'DOCTOR') links.push(['add-patient', '/add-patient.html', 'Add patient']);
-    if (me.role === 'ADMIN') { links.push(['add-doctor', '/add-doctor.html', 'Doctors']); links.push(['staff', '/staff.html', 'Staff']); links.push(['break-glass', '/break-glass.html', 'Break-glass log']); }
+    if (me.role === 'ADMIN') { links.push(['add-doctor', '/add-doctor.html', 'Doctors']); links.push(['staff', '/staff.html', 'Staff']); links.push(['break-glass', '/break-glass.html', 'Break-glass log']); links.push(['audit', '/audit.html', 'Audit log']); }
     const nav = links.map((l) =>
       '<a href="' + l[1] + '"' + (l[0] === active ? ' aria-current="page"' : '') + '>' + l[2] + '</a>').join('');
     document.body.insertAdjacentHTML('afterbegin',

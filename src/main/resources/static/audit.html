@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit log - UONTH</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main class="page">
+  <h1>Audit log</h1>
+  <p class="lead">Who did what, and when. Entries cannot be edited from the app.</p>
+  <form id="sf" class="card" role="search">
+    <div class="form-grid">
+      <div class="field"><label for="user">Username</label><input id="user" autocomplete="off"></div>
+      <div class="field"><label for="action">Action</label><select id="action"><option value="">Any action</option></select></div>
+      <div class="field"><label for="from">From</label><input id="from" type="date"></div>
+      <div class="field"><label for="to">To</label><input id="to" type="date"></div>
+    </div>
+    <div class="actions"><button class="btn" type="submit">Search</button><button class="btn secondary" type="button" id="reset">Clear</button></div>
+  </form>
+  <p class="lead" id="count" aria-live="polite" style="margin-top:1rem">Loading...</p>
+  <div id="list"></div>
+  <p><button class="btn secondary" id="more" type="button" hidden>Load more</button></p>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/clinical.js"></script>
+<script>
+(async () => {
+  const me = await App.init('audit');
+  if (!me) return;
+  const list = document.getElementById('list');
+  const count = document.getElementById('count');
+  const more = document.getElementById('more');
+  if (me.role !== 'ADMIN') { count.textContent = ''; list.innerHTML = '<div class="card empty"><strong>Only an admin can see this page.</strong></div>'; return; }
+
+  const sel = document.getElementById('action');
+  const ar = await App.api('/api/admin/audit/actions');
+  if (ar.ok) ar.data.forEach((a) => {
+    const o = document.createElement('option');
+    o.value = a; o.textContent = a.replace(/_/g, ' ').toLowerCase();
+    sel.appendChild(o);
+  });
+
+  let page = 0, shown = 0;
+  function query(p) {
+    const q = new URLSearchParams();
+    ['user', 'action', 'from', 'to'].forEach((k) => { const v = document.getElementById(k).value.trim(); if (v) q.set(k, v); });
+    q.set('page', p);
+    return q.toString();
+  }
+
+  async function load(reset) {
+    if (reset) { page = 0; shown = 0; list.innerHTML = ''; }
+    count.textContent = 'Loading...';
+    const r = await App.api('/api/admin/audit?' + query(page));
+    if (!r.ok) { count.textContent = ''; list.insertAdjacentHTML('beforeend', '<div class="card empty"><strong>Could not load the log.</strong></div>'); return; }
+    const rows = r.data.rows;
+    shown += rows.length;
+    if (!shown) { count.textContent = ''; list.innerHTML = '<div class="card empty"><strong>No entries match.</strong>Try a wider date range or a different action.</div>'; more.hidden = true; return; }
+    list.insertAdjacentHTML('beforeend', rows.map((x) => {
+      const target = x.target_type ? '  \u00b7  ' + x.target_type + (x.target_id ? ' ' + x.target_id : '') : '';
+      return '<div class="card patient"><div class="info"><div class="name">' + App.esc(x.username || 'unknown') +
+        ' <span class="pill">' + App.esc(String(x.action).replace(/_/g, ' ').toLowerCase()) + '</span></div>' +
+        '<div class="meta">' + App.esc(Clinical.fmt(x.logged_at) + target) + '</div></div></div>';
+    }).join(''));
+    count.textContent = 'Showing ' + shown + (shown === 1 ? ' entry' : ' entries') + (r.data.more ? ', newest first' : '');
+    more.hidden = !r.data.more;
+  }
+
+  document.getElementById('sf').addEventListener('submit', (e) => { e.preventDefault(); load(true); });
+  document.getElementById('reset').addEventListener('click', () => { document.getElementById('sf').reset(); load(true); });
+  more.addEventListener('click', () => { page++; load(false); });
+  load(true);
+})();
+</script>
+</body>
+</html>
