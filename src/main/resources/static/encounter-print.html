@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encounter record - UONTH</title>
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  .sheet { max-width: 800px; margin: 0 auto; background: #fff; padding: 1.5rem; border: 1px solid var(--line); border-radius: 12px; position: relative; }
+  .lh { display: flex; align-items: center; gap: 1rem; border-bottom: 3px solid var(--teal); padding-bottom: .75rem; margin-bottom: 1rem; }
+  .lh .logo-crop { width: 140px; flex: none; }
+  .lh .t1 { font-weight: 700; font-size: 1.15rem; color: var(--teal-dark); }
+  .lh .t2 { color: var(--muted); font-size: .9rem; }
+  .sheet h2 { font-size: 1.05rem; margin: 1.1rem 0 .3rem; color: var(--teal-dark); border-bottom: 1px solid var(--line); padding-bottom: .15rem; }
+  .sheet .dl { font-size: .95rem; }
+  .sheet .val { white-space: pre-wrap; }
+  .sheet .none { color: var(--muted); }
+  .stamp { display: inline-block; border: 2px solid var(--alert); color: var(--alert); font-weight: 700; padding: .15rem .6rem; border-radius: 6px; transform: rotate(-3deg); margin: .3rem 0; }
+  .sig { margin-top: 1.5rem; padding-top: .6rem; border-top: 1px solid var(--text); font-size: .95rem; }
+  .foot { margin-top: 1rem; color: var(--muted); font-size: .8rem; }
+  .bar { max-width: 800px; margin: 0 auto 1rem; }
+  @media print {
+    .topbar, .bar, .toast, dialog { display: none !important; }
+    body { background: #fff; }
+    .page { padding: 0; max-width: none; }
+    .sheet { border: 0; padding: 0; max-width: none; }
+    .sheet h2 { break-after: avoid; }
+    .sheet section { break-inside: avoid; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="bar actions">
+    <a class="btn secondary" id="back" href="/patients.html">&larr; Back</a>
+    <button class="btn" id="print" type="button" hidden>Print / save as PDF</button>
+  </div>
+  <div id="out"></div>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/clinical.js"></script>
+<script>
+(async () => {
+  const me = await App.init('patients');
+  if (!me) return;
+  const out = document.getElementById('out');
+  const id = new URLSearchParams(location.search).get('id');
+  const msg = (t) => { out.innerHTML = '<div class="card empty"><strong>' + App.esc(t) + '</strong></div>'; };
+  if (me.role !== 'DOCTOR') { msg('Clinical records are for doctors only.'); return; }
+  if (!id) { msg('No encounter selected.'); return; }
+  document.getElementById('back').href = '/encounter.html?id=' + encodeURIComponent(id);
+
+  const r = await App.api('/api/encounters/' + encodeURIComponent(id));
+  if (!r.ok) { msg(r.status === 403 ? 'You are not on this patient\u2019s care team.' : 'Encounter not found.'); return; }
+  const e = r.data.encounter, p = r.data.patient || {};
+  const esc = App.esc;
+  const signed = e.status === 'SIGNED';
+  const val = (v) => (v ? '<div class="val">' + esc(v) + '</div>' : '<div class="none">Not recorded</div>');
+  const sec = (title, v) => '<section><h2>' + esc(title) + '</h2>' + val(v) + '</section>';
+  const age = App.age(p.date_of_birth);
+  const dd = (k, v) => '<div><dt>' + esc(k) + '</dt><dd>' + (v ? esc(v) : '\u2014') + '</dd></div>';
+
+  let h = '<article class="sheet">' +
+    '<div class="lh"><span class="logo-crop" role="img" aria-label="Hospital emblems"></span><div>' +
+    '<div class="t1">University on the Niger Teaching Hospital</div><div class="t2">Iyienu, Anambra &middot; Clinical encounter record</div></div></div>' +
+    (signed ? '' : '<div class="stamp">DRAFT &ndash; NOT SIGNED</div>') +
+    '<h2>Patient</h2><dl class="dl">' +
+    dd('Name', (p.first_name || '') + ' ' + (p.last_name || '')) + dd('Patient ID', e.patient_id) +
+    dd('Age', age !== '' ? age + ' years' : '') + dd('Sex', p.gender) +
+    dd('Occupation', p.occupation) + dd('Marital status', p.marital_status) +
+    dd('State of origin', p.state_of_origin) + dd('Address', p.address) + '</dl>' +
+    '<h2>Encounter</h2><dl class="dl">' +
+    dd('Encounter no.', '#' + e.encounter_id) + dd('Date', Clinical.fmt(e.encounter_date)) +
+    dd('Doctor', e.doctor_name ? Clinical.docName(e.doctor_name) : '') + dd('Status', signed ? 'Signed' : 'Open') + '</dl>';
+
+  const al = r.data.allergies || [];
+  h += '<section><h2>Allergies</h2>' + (al.length ? '<ul>' + al.map((a) =>
+    '<li><strong>' + esc(a.allergy_name) + '</strong>' + (a.severity ? ' (' + esc(a.severity) + ')' : '') + (a.reaction ? ' \u2013 ' + esc(a.reaction) : '') + '</li>').join('') + '</ul>'
+    : '<div class="none">None recorded</div>') + '</section>';
+
+  if (e.informant_name || e.informant_relationship || e.informant_phone) {
+    h += '<section><h2>Informant</h2><dl class="dl">' + dd('Name', e.informant_name) + dd('Relationship', e.informant_relationship) + dd('Phone', e.informant_phone) + '</dl></section>';
+  }
+  h += sec('Presenting complaint', e.presenting_complaint) +
+    sec('History of presenting complaint', e.history_of_presenting_complaint) +
+    sec('Past medical and surgical history', e.past_medical_surgical_history) +
+    sec('Drug history', e.drug_history) + sec('Family history', e.family_history) +
+    sec('Social history', e.social_history) + sec('Systemic review', e.systems_review) + sec('Summary', e.summary);
+
+  const dx = r.data.diagnoses || [];
+  h += '<section><h2>Diagnoses</h2>' + (dx.length ? '<ol>' + dx.map((d) =>
+    '<li>' + esc(d.description) + (d.icd10_code ? ' (' + esc(d.icd10_code) + ')' : '') + ' \u2013 ' + (d.type === 'PRIMARY' ? 'primary' : 'secondary') + '</li>').join('') + '</ol>'
+    : '<div class="none">No diagnosis recorded</div>') + '</section>';
+
+  const ad = r.data.addenda || [];
+  if (ad.length) {
+    h += '<section><h2>Addenda</h2>' + ad.map((a) =>
+      '<p><strong>' + esc(Clinical.fmt(a.created_at)) + ' \u00b7 ' + esc(a.username) + '</strong><br><span class="val">' + esc(a.note) + '</span></p>').join('') + '</section>';
+  }
+
+  h += signed
+    ? '<div class="sig">Electronically signed by <strong>' + esc(Clinical.docName(e.doctor_name) || 'the treating doctor') + '</strong> on ' + esc(Clinical.fmt(e.signed_at)) + '.</div>'
+    : '<div class="sig">This encounter has not been signed and may still change.</div>';
+  h += '<div class="foot">Printed by ' + esc(me.username) + ' on ' + esc(new Date().toLocaleString()) + '. Confidential patient record.</div></article>';
+  out.innerHTML = h;
+  document.title = 'Encounter ' + e.encounter_id + ' - ' + (p.first_name || '') + ' ' + (p.last_name || '');
+
+  let logged = false;
+  const log = () => { if (logged) return; logged = true; App.api('/api/encounters/' + encodeURIComponent(id) + '/printed', { method: 'POST' }); };
+  const btn = document.getElementById('print');
+  btn.hidden = false;
+  btn.addEventListener('click', () => { log(); window.print(); });
+  window.addEventListener('beforeprint', log);
+})();
+</script>
+</body>
+</html>
