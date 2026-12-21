@@ -179,3 +179,56 @@ dialog h2 { margin-top: 0; }
 @media (max-width: 800px) { .home-cols { grid-template-columns: 1fr; } .home-cols .grid { order: -1; } }
 .avatar.has-photo { background-size: cover; background-position: center; background-repeat: no-repeat; color: transparent; }
 .photo-btn { min-height: 40px; padding: .3rem .9rem; font-size: .9rem; }
+/* mobile v1 */
+html { -webkit-text-size-adjust: 100%; }
+body { overflow-x: hidden; }
+img, svg { max-width: 100%; }
+@media (max-width: 640px) {
+  html { font-size: 16px; }
+  .topbar-inner { padding: .35rem .75rem 0; gap: .5rem; }
+  .brand .logo-crop { width: 72px; }
+  .user { gap: .4rem; }
+  .user .who, .user .pill, .user a.pwlink { display: none; }
+  .user button { min-height: 40px; padding: 0 .8rem; }
+  .nav { margin: 0 -.75rem; padding: 0 .5rem; scrollbar-width: none; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a { padding: .45rem .8rem; min-height: 44px; }
+  .page { padding: 1rem .75rem 5rem; }
+  .page h1 { font-size: 1.4rem; }
+  .card { padding: 1rem; }
+  .hero { padding: .7rem .8rem; }
+  .hero-title { font-size: 1rem; }
+  .toolbar { flex-direction: column; align-items: stretch !important; }
+  .toolbar .search { min-width: 0; width: 100%; }
+  .toolbar .btn, form.toolbar .btn { width: 100%; }
+  .patient { align-items: flex-start; }
+  .patient .info { flex: 1 1 60%; }
+  .patient > .btn, .patient > label.btn, .patient .row-actions { flex: 1 1 100%; width: 100%; }
+  .row-actions .btn { flex: 1 1 100%; }
+  .form-grid { grid-template-columns: 1fr; }
+  .actions { flex-direction: column; align-items: stretch; }
+  .actions .btn { width: 100%; }
+  .section-head { flex-direction: column; align-items: stretch; }
+  .section-head .btn { width: 100%; }
+  .banner-inner { padding: .4rem .75rem; gap: .5rem; }
+  .banner .avatar { width: 38px; height: 38px; }
+  .banner .pname { font-size: 1rem; }
+  .banner .allergies { margin-left: 0; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: .15rem; }
+  .banner .allergies .pill, .allergy-label { white-space: nowrap; }
+  .banner .row-actions { flex: 1 1 100%; }
+  .dl { grid-template-columns: 1fr 1fr; }
+  dialog { width: calc(100% - 1.5rem); padding: 1.1rem; }
+  dialog .actions { flex-direction: column-reverse; }
+  .toast { left: .75rem; right: .75rem; transform: none; bottom: calc(.75rem + env(safe-area-inset-bottom, 0px)); text-align: center; }
+  .login-card { padding: 1.1rem; }
+  .login-logo { width: 180px; }
+  .login-wrap { align-items: start; padding-top: 2rem; }
+  textarea { min-height: 120px; }
+  .enc-layout { gap: 1rem; }
+}
+@media (max-width: 380px) { .dl { grid-template-columns: 1fr; } }
+@supports (padding: env(safe-area-inset-top)) {
+  .topbar { padding-top: env(safe-area-inset-top); }
+  .page { padding-bottom: calc(3rem + env(safe-area-inset-bottom)); }
+}
+button, .btn, a.card, summary, label.choice { touch-action: manipulation; }
