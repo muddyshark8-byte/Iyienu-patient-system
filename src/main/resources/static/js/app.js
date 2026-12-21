@@ -144,6 +144,21 @@ const App = (() => {
     }, 1000);
   }
 
+  function confirmLogout() {
+    let d = document.getElementById('logoutDlg');
+    if (!d) {
+      d = document.createElement('dialog');
+      d.id = 'logoutDlg';
+      d.innerHTML = '<h2>Log out?</h2><p>Anything you have not saved may be lost.</p>' +
+        '<div class="actions"><button class="btn secondary" type="button" id="lo-cancel">Stay logged in</button>' +
+        '<button class="btn" type="button" id="lo-go">Log out</button></div>';
+      document.body.appendChild(d);
+      d.querySelector('#lo-cancel').addEventListener('click', () => d.close());
+      d.querySelector('#lo-go').addEventListener('click', logout);
+    }
+    d.showModal();
+  }
+
   async function init(active) {
     me = await loadMe();
     if (!me) return null;
@@ -160,7 +175,7 @@ const App = (() => {
       '<div class="user"><span class="who">' + esc(displayName(me)) + '</span>' +
       '<span class="pill">' + esc(me.role.charAt(0) + me.role.slice(1).toLowerCase()) + '</span>' +
       '<a class="pwlink" href="/change-password.html">Password</a><button type="button" id="logout-btn">Log out</button></div></div></header>');
-    document.getElementById('logout-btn').addEventListener('click', logout);
+    document.getElementById('logout-btn').addEventListener('click', confirmLogout);
     startSessionGuard();
     return me;
   }
