@@ -177,3 +177,5 @@ dialog h2 { margin-top: 0; }
 .home-cols .section-head { margin-top: 0 !important; }
 .home-cols .grid { grid-template-columns: 1fr; margin-top: 0 !important; }
 @media (max-width: 800px) { .home-cols { grid-template-columns: 1fr; } .home-cols .grid { order: -1; } }
+.avatar.has-photo { background-size: cover; background-position: center; background-repeat: no-repeat; color: transparent; }
+.photo-btn { min-height: 40px; padding: .3rem .9rem; font-size: .9rem; }
