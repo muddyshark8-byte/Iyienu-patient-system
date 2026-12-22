@@ -21,7 +21,7 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http, org.springframework.jdbc.core.JdbcTemplate jdbc) throws Exception {
         http
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/error", "/favicon.ico", "/css/**", "/img/**", "/manifest.json", "/forgot.html", "/api/csrf").permitAll()
+                .requestMatchers("/error", "/favicon.ico", "/css/**", "/img/**", "/manifest.json", "/forgot.html", "/sw.js", "/offline.html", "/api/csrf").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/doctors", "/api/doctors/*/deactivate").hasRole("ADMIN")
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/users").hasRole("ADMIN")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
