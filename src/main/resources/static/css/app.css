@@ -290,3 +290,17 @@ input:focus, select:focus, textarea:focus { border-color: var(--teal); box-shado
   .page h1 { margin-top: .6rem; }
 }
 dialog h2 { color: var(--teal-dark); }
+/* mobile polish v3 */
+[hidden] { display: none !important; }
+@media (max-width: 640px) {
+  form.toolbar { flex-direction: row !important; flex-wrap: wrap; gap: .5rem; align-items: stretch !important; }
+  form.toolbar .search { flex: 1 1 100%; }
+  form.toolbar .btn { width: auto; flex: 1 1 0; min-height: 42px; padding: .3rem .6rem; font-size: .92rem; }
+  .card.patient { gap: .5rem .75rem; padding: .8rem; }
+  .patient .avatar { width: 44px; height: 44px; }
+  .patient .name { font-size: 1rem; }
+  .patient .meta { font-size: .88rem; }
+  .patient > .btn, .patient > a.btn, .patient > button.btn { flex: 1 1 calc(50% - .4rem); width: auto; min-height: 40px; padding: .25rem .5rem; font-size: .9rem; border-width: 1.5px; }
+  .patient .pill { font-size: .8rem; }
+  .lead { margin-bottom: .75rem; }
+}
