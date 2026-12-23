@@ -33,6 +33,8 @@ public class UserAdminController {
         String role = u.role() == null ? "" : u.role().trim().toUpperCase();
 
         if (username.isEmpty()) return reply(HttpStatus.BAD_REQUEST, "Username is required.");
+        String pwProblem = PasswordPolicy.problem(u.password(), username);
+        if (pwProblem != null) return reply(HttpStatus.BAD_REQUEST, pwProblem);
         if (u.password() == null || u.password().length() < 10) {
             return reply(HttpStatus.BAD_REQUEST, "Password must be at least 10 characters.");
         }
@@ -52,7 +54,7 @@ public class UserAdminController {
 
         String salt = PasswordUtil.generateSalt();
         String hash = PasswordUtil.hash(u.password(), salt);
-        jdbc.update("INSERT INTO users (username, password_hash, salt, role, doctor_id) VALUES (?, ?, ?, ?, ?)",
+        jdbc.update("INSERT INTO users (username, password_hash, salt, role, doctor_id, must_change_password) VALUES (?, ?, ?, ?, ?, TRUE)",
             username, hash, salt, role, doctorId);
         audit.log("CREATE_USER", "user", null);
         return reply(HttpStatus.CREATED, "Login created.");

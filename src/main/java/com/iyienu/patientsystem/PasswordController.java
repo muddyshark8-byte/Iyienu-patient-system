@@ -38,6 +38,8 @@ public class PasswordController {
         Map<String, Object> u = rows.get(0);
         boolean ok = PasswordUtil.verify(body.currentPassword(), (String) u.get("salt"), (String) u.get("password_hash"));
         if (!ok) return reply(HttpStatus.BAD_REQUEST, "Your current password is incorrect.");
+        String pwProblem = PasswordPolicy.problem(body.newPassword(), auth.getName());
+        if (pwProblem != null) return reply(HttpStatus.BAD_REQUEST, pwProblem);
         if (body.currentPassword().equals(body.newPassword())) {
             return reply(HttpStatus.BAD_REQUEST, "Choose a password different from the current one.");
         }
@@ -45,7 +47,7 @@ public class PasswordController {
         String salt = PasswordUtil.generateSalt();
         String hash = PasswordUtil.hash(body.newPassword(), salt);
         int userId = ((Number) u.get("user_id")).intValue();
-        jdbc.update("UPDATE users SET password_hash = ?, salt = ? WHERE user_id = ?", hash, salt, userId);
+        jdbc.update("UPDATE users SET password_hash = ?, salt = ?, must_change_password = FALSE WHERE user_id = ?", hash, salt, userId);
         audit.log("CHANGE_PASSWORD", "user", userId);
         return reply(HttpStatus.OK, "Password changed.");
     }

@@ -56,12 +56,14 @@ public class StaffAdminController {
     public ResponseEntity<Map<String, Object>> reset(@PathVariable int id, @RequestBody Reset body) {
         if (!exists(id)) return msg(HttpStatus.NOT_FOUND, "Account not found.");
         if (isSelf(id)) return msg(HttpStatus.BAD_REQUEST, "Use Change password for your own account.");
+        String pwProblem = PasswordPolicy.problem(body.newPassword(), null);
+        if (pwProblem != null) return msg(HttpStatus.BAD_REQUEST, pwProblem);
         if (body.newPassword() == null || body.newPassword().length() < 10) {
             return msg(HttpStatus.BAD_REQUEST, "The new password must be at least 10 characters.");
         }
         String salt = PasswordUtil.generateSalt();
         String hash = PasswordUtil.hash(body.newPassword(), salt);
-        jdbc.update("UPDATE users SET password_hash = ?, salt = ?, failed_attempts = 0, locked_until = NULL WHERE user_id = ?",
+        jdbc.update("UPDATE users SET password_hash = ?, salt = ?, failed_attempts = 0, locked_until = NULL, must_change_password = TRUE WHERE user_id = ?",
             hash, salt, id);
         audit.log("RESET_PASSWORD", "user", id);
         return msg(HttpStatus.OK, "Password reset. Share it with the person in private.");

@@ -44,7 +44,9 @@ public class PhotoController {
 
     @Transactional
     @PutMapping(value = "/api/patients/{id}/photo", consumes = MediaType.ALL_VALUE)
-    public ResponseEntity<Map<String, String>> put(@PathVariable int id, @RequestBody byte[] data) {
+    public ResponseEntity<Map<String, String>> put(@PathVariable int id, @RequestBody byte[] data,
+            @RequestHeader(value = "X-Photo-Consent", required = false) String consent) {
+        if (!"yes".equals(consent)) return reply(HttpStatus.BAD_REQUEST, "Patient consent is required.");
         boolean jpeg = data.length >= 4 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xFF) == 0xD8 && (data[2] & 0xFF) == 0xFF;
         if (!jpeg || data.length > 400000) return reply(HttpStatus.BAD_REQUEST, "Use a JPEG photo under 400 KB.");
         Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM patients WHERE patient_id = ? AND active = TRUE", Integer.class, id);

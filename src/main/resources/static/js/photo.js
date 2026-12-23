@@ -48,7 +48,7 @@
     try {
       const blob = await shrink(file);
       const res = await fetch('/api/patients/' + pid + '/photo', {
-        method: 'PUT', headers: Object.assign({ 'Content-Type': 'image/jpeg' }, await csrf()), body: blob });
+        method: 'PUT', headers: Object.assign({ 'Content-Type': 'image/jpeg', 'X-Photo-Consent': 'yes' }, await csrf()), body: blob });
       if (!res.ok) { say('Could not save the photo.', 'err'); return; }
       ids.add(pid); ver[pid] = Date.now(); paint(pid); say('Photo saved.');
     } catch (e) { say('Could not read that image.', 'err'); }
@@ -77,7 +77,7 @@
       b.setAttribute('aria-label', 'Add or change patient photo');
       b.title = 'Add or change photo';
       b.innerHTML = CAM;
-      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); input.click(); });
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (confirm('Does the patient (or their guardian) consent to this photo being stored?')) input.click(); });
       input.addEventListener('change', async () => {
         const f = input.files[0];
         input.value = '';

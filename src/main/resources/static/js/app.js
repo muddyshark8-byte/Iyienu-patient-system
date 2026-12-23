@@ -170,6 +170,11 @@ const App = (() => {
   async function init(active) {
     me = await loadMe();
     if (!me) return null;
+    if (me.mustChange) {
+      App.mustChange = true;
+      if (location.pathname !== '/change-password.html') { location.href = '/change-password.html'; return null; }
+      toast('Choose your own password to continue.');
+    }
     const links = [['home', '/', 'Home'], ['patients', '/patients.html', 'Patients']];
     if (me.role === 'DOCTOR') links.push(['my-patients', '/my-patients.html', 'My patients']);
     if (me.role === 'ADMIN' || me.role === 'RECEPTIONIST' || me.role === 'DOCTOR') links.push(['add-patient', '/add-patient.html', 'Add patient']);

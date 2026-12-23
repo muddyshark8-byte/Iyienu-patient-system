@@ -25,11 +25,14 @@ public class MeController {
         List<Map<String, Object>> rows = jdbc.queryForList(
             "SELECT d.doctor_id, d.name FROM users u JOIN doctors d ON d.doctor_id = u.doctor_id WHERE u.username = ?",
             username);
+        List<Integer> must = jdbc.queryForList(
+            "SELECT CASE WHEN must_change_password THEN 1 ELSE 0 END FROM users WHERE username = ?", Integer.class, username);
         Map<String, Object> out = new HashMap<>();
         out.put("username", username);
         out.put("role", role);
         out.put("doctorId", rows.isEmpty() ? null : rows.get(0).get("doctor_id"));
         out.put("doctorName", rows.isEmpty() ? null : rows.get(0).get("name"));
+        out.put("mustChange", !must.isEmpty() && must.get(0) != null && must.get(0) == 1);
         return out;
     }
 }
